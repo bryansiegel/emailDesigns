@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CCSD Media Report Creator</title>
+  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; background: #eeeeee; color: #333; font-size: 14px; }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: #2d5b96; padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 12px; }
+    .topbar-brand img { height: 38px; }
+    .topbar-brand span { color: #fff; font-size: 15px; font-weight: bold; letter-spacing: 0.3px; }
+    .topbar-actions { display: flex; gap: 8px; }
+    .btn { padding: 7px 16px; border: none; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; letter-spacing: 0.4px; text-transform: uppercase; transition: background 0.15s; }
+    .btn-ghost { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-ghost:hover { background: rgba(255,255,255,0.28); }
+    .btn-gold { background: #f1af1c; color: #1a1a1a; }
+    .btn-gold:hover { background: #d99a10; }
+    .btn-white { background: #fff; color: #2d5b96; }
+    .btn-white:hover { background: #e8f0f8; }
+
+    /* ── MAIN WRAPPER ── */
+    .main { max-width: 700px; margin: 0 auto; padding: 28px 16px 60px; }
+
+    /* ── REPORT INFO BAR ── */
+    .report-info-bar {
+      background: #fff; border: 1px solid #cccccc; border-radius: 4px;
+      padding: 12px 18px; margin-bottom: 22px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .report-info-bar label { font-size: 12px; font-weight: bold; color: #2d5b96; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+    .report-info-bar input { flex: 1; padding: 6px 10px; border: 1px solid #cccccc; border-radius: 3px; font-size: 14px; font-family: Arial, sans-serif; color: #333; }
+    .report-info-bar input:focus { outline: none; border-color: #2d5b96; }
+
+    /* ── EDITOR SECTION CARD ── */
+    .editor-section { border: 1px solid #cccccc; border-radius: 4px; margin-bottom: 22px; background: #fff; overflow: hidden; }
+    .editor-section-header {
+      background: #2d5b96; color: #fff;
+      padding: 9px 16px; font-size: 13px; font-weight: bold;
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .editor-section-body { background: #f0f5f9; padding: 16px 18px; border-top: 1px solid #cccccc; }
+
+    /* ── ITEM CARDS (stories, releases, posts) ── */
+    .item-card {
+      background: #fff; border: 1px solid #e4e8ed; border-radius: 8px;
+      padding: 14px 16px; margin-bottom: 10px;
+    }
+    .item-card:last-child { margin-bottom: 0; }
+    .item-card-fields { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .field-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+    .field-group.full { min-width: 100%; }
+    .field-label { font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #2d5b96; }
+    .field-input {
+      padding: 7px 10px; border: 1px solid #cccccc; border-radius: 4px;
+      font-size: 13px; font-family: Arial, sans-serif; color: #333;
+      width: 100%;
+    }
+    .field-input:focus { outline: none; border-color: #2d5b96; }
+    .item-footer { display: flex; justify-content: flex-end; margin-top: 10px; }
+    .remove-btn { background: none; border: 1px solid #e0e0e0; color: #999; border-radius: 4px; padding: 4px 12px; font-size: 11px; cursor: pointer; transition: all 0.15s; }
+    .remove-btn:hover { background: #fef2f2; border-color: #f87171; color: #dc2626; }
+    .add-item-btn { display: inline-block; margin-top: 12px; padding: 7px 16px; background: #2d5b96; color: #fff; border: none; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; letter-spacing: 0.3px; }
+    .add-item-btn:hover { background: #244a80; }
+
+    /* ── QUILL OVERRIDES ── */
+    .ql-container.ql-snow { border-radius: 0 0 4px 4px; border-color: #cccccc; font-family: Arial, Helvetica, sans-serif; }
+    .ql-toolbar.ql-snow { border-radius: 4px 4px 0 0; border-color: #cccccc; background: #f8f9fa; }
+    .ql-editor { min-height: 80px; font-size: 13px; line-height: 1.6; }
+    .ql-editor.ql-blank::before { font-style: italic; color: #aaa; }
+    .quill-mini .ql-editor { min-height: 44px; }
+    .quill-label { font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #2d5b96; margin-bottom: 4px; display: block; }
+
+    /* ── SOCIAL COUNTS ROW ── */
+    .social-counts-row { display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .count-field { flex: 1; min-width: 130px; }
+    .count-field label { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+    .platform-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .dot-x { background: #000; }
+    .dot-ig { background: #c13584; }
+    .dot-fb { background: #1877f2; }
+
+    /* ── ROUNDUP STACKED ── */
+    .roundup-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+    .roundup-card { background: #fff; border: 1px solid #cccccc; border-radius: 6px; overflow: hidden; }
+    .roundup-card-label {
+      background: #2d5b96; color: #fff;
+      padding: 6px 14px; font-size: 11px; font-weight: bold;
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .roundup-card .ql-toolbar.ql-snow { border-left: none; border-right: none; border-top: none; border-bottom: 1px solid #cccccc; border-radius: 0; background: #f8f9fa; }
+    .roundup-card .ql-container.ql-snow { border: none; }
+    .roundup-card .ql-editor { min-height: 80px; }
+
+    /* ── WEB POSTINGS ── */
+    .post-item { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e4e8ed; border-radius: 4px; padding: 8px 12px; margin-bottom: 8px; }
+    .post-bullet { width: 8px; height: 8px; border-radius: 50%; background: #2d5b96; flex-shrink: 0; }
+    .post-item input { flex: 1; border: none; font-size: 13px; font-family: Arial, sans-serif; color: #333; outline: none; }
+    .post-remove { background: none; border: none; color: #ccc; cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; }
+    .post-remove:hover { color: #dc2626; }
+
+    /* ── SECTION DIVIDER ── */
+    .section-divider { border: none; border-top: 1px solid #cccccc; margin: 14px 0; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1e3a5f; color: #fff; padding: 10px 22px; border-radius: 24px;
+      font-size: 13px; font-weight: bold; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      transition: transform 0.3s, opacity 0.3s; opacity: 0; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── PREVIEW MODAL ── */
+    .modal { display: none; position: fixed; inset: 0; z-index: 200; }
+    .modal.open { display: flex; align-items: center; justify-content: center; }
+    .modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.55); }
+    .modal-box {
+      position: relative; z-index: 1; width: 90vw; max-width: 680px;
+      height: 88vh; background: #fff; border-radius: 8px; overflow: hidden;
+      display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    }
+    .modal-topbar {
+      background: #2d5b96; color: #fff; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .modal-topbar span { font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+    .modal-close { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .modal-close:hover { background: rgba(255,255,255,0.35); }
+    .modal-iframe { flex: 1; border: none; width: 100%; }
+
+    @media (max-width: 600px) {
+      .topbar { flex-direction: column; gap: 10px; padding: 12px 16px; }
+      .topbar-actions { flex-wrap: wrap; justify-content: center; }
+      .item-card-fields { flex-direction: column; }
+      .social-counts-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── TOP BAR ── -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <img src="https://resources.finalsite.net/images/f_auto,q_auto,t_image_size_1/v1767801228/ccsdnet/r08p1uzjqujbmeyg2a7g/WeAreCCSD_DestinationDistrict_OneLine_Vertical_White.png" alt="CCSD" />
+    <span>Media Report Creator</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost" onclick="saveDraft()">&#128190; Save Draft</button>
+    <button class="btn btn-white" onclick="showPreview()">&#128065; Preview</button>
+    <button class="btn btn-gold" onclick="copyMediaReport()">&#128203; Copy Media Report</button>
+  </div>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="main">
+
+  <!-- Report Info -->
+  <div class="report-info-bar">
+    <label for="report-date">Report Date</label>
+    <input type="text" id="report-date" placeholder="e.g. Monday, June 29, 2026" />
+  </div>
+
+  <!-- Section 1: Key Media Stories -->
+  <div class="editor-section">
+    <div class="editor-section-header">Today's Key Media Stories &amp; Inquiries</div>
+    <div class="editor-section-body">
+      <div id="stories-container"></div>
+      <button class="add-item-btn" onclick="addStory()">+ Add Story</button>
+    </div>
+  </div>
+
+  <!-- Section 2: Media Advisories -->
+  <div class="editor-section">
+    <div class="editor-section-header">Media Advisories / News Releases</div>
+    <div class="editor-section-body">
+      <div id="releases-container"></div>
+      <button class="add-item-btn" onclick="addRelease()">+ Add Release</button>
+    </div>
+  </div>
+
+  <!-- Section 3: Social Media / Web -->
+  <div class="editor-section">
+    <div class="editor-section-header">Social Media / Web</div>
+    <div class="editor-section-body">
+
+      <!-- Platform follower counts -->
+      <div class="social-counts-row">
+        <div class="count-field">
+          <label class="field-label"><span class="platform-dot dot-x"></span>X / Twitter</label>
+          <input type="text" id="twitter-count" class="field-input" placeholder="42,000+" />
+        </div>
+        <div class="count-field">
+          <label class="field-label"><span class="platform-dot dot-ig"></span>Instagram</label>
+          <input type="text" id="instagram-count" class="field-input" placeholder="17,000+" />
+        </div>
+        <div class="count-field">
+          <label class="field-label"><span class="platform-dot dot-fb"></span>Facebook</label>
+          <input type="text" id="facebook-count" class="field-input" placeholder="50,000+" />
+        </div>
+      </div>
+
+      <!-- Submission text -->
+      <span class="quill-label">Submission Instructions</span>
+      <div id="social-submission-editor"></div>
+
+      <hr class="section-divider" style="margin-top:16px;" />
+
+      <!-- Roundup -->
+      <span class="quill-label" style="margin-bottom:8px;">Social Media Roundup</span>
+      <div class="roundup-stack">
+
+        <div class="roundup-card">
+          <div class="roundup-card-label">Parents</div>
+          <div id="roundup-parents-editor"></div>
+        </div>
+
+        <div class="roundup-card">
+          <div class="roundup-card-label">Teachers</div>
+          <div id="roundup-teachers-editor"></div>
+        </div>
+
+        <div class="roundup-card">
+          <div class="roundup-card-label">Support Professionals</div>
+          <div id="roundup-support-editor"></div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Section 4: Web Postings -->
+  <div class="editor-section">
+    <div class="editor-section-header">Web Postings &#8211; ccsd.net</div>
+    <div class="editor-section-body">
+      <span class="quill-label">Intro Text</span>
+      <div id="webpostings-intro-editor" style="margin-bottom:14px;"></div>
+      <span class="quill-label" style="margin-bottom:8px;">Posts</span>
+      <div id="posts-container"></div>
+      <button class="add-item-btn" onclick="addPost()">+ Add Post</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── PREVIEW MODAL ── -->
+<div class="modal" id="preview-modal">
+  <div class="modal-overlay" onclick="closePreview()"></div>
+  <div class="modal-box">
+    <div class="modal-topbar">
+      <span>Email Preview</span>
+      <button class="modal-close" onclick="closePreview()">&#10005;</button>
+    </div>
+    <iframe id="preview-iframe" class="modal-iframe"></iframe>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let uid = 0;
+const newId = () => ++uid;
+
+const defaultData = {
+  reportDate: 'Monday, June 29, 2026',
+  stories: [
+    { _id: 1, outlet: 'Las Vegas Review-Journal', headline: 'CCSD prepares for 2026-27 school year with expanded counseling and mental health services at every campus', link: 'https://www.reviewjournal.com' },
+    { _id: 2, outlet: 'KSNV NBC3', headline: "Clark County teachers among honorees in Nevada's annual Excellence in Education statewide recognition program", link: 'https://news3lv.com' },
+    { _id: 3, outlet: 'KVVU FOX5', headline: 'Reporter requesting summer school enrollment figures and program outcomes data for upcoming segment on student learning loss recovery', link: 'https://www.fox5vegas.com' }
+  ],
+  releases: [
+    { _id: 4, type: 'News Release', title: 'CCSD Unveils 2026-27 Student Achievement Goals and Strategic Priorities', description: "The Clark County School District Communications Department released information outlining the district's academic priorities, staffing initiatives, and measurable goals for the upcoming school year, including targeted improvements in literacy and STEM outcomes.", link: 'https://www.ccsd.net/departments/communications/' },
+    { _id: 5, type: 'Media Advisory', title: 'Superintendent to Host Community Listening Sessions Across the Valley Beginning July 8', description: 'Community members are invited to participate in a series of listening sessions designed to gather public input on district priorities, budget allocations, and school programming ahead of the 2026-27 school year.', link: 'https://www.ccsd.net/departments/communications/' }
+  ],
+  social: {
+    twitterCount: '42,000+',
+    instagramCount: '17,000+',
+    facebookCount: '50,000+',
+    submissionHtml: '<p>To submit positive events for consideration on CCSD social media platforms, email <a href="mailto:communications@nv.ccsd.net">communications@nv.ccsd.net</a>. Please include <strong>"POSITIVE POST"</strong> in the subject line and provide information about the event as well as any photos or video relevant to the story.</p><p><em>*** Please ensure that any photos/video provided has the appropriate media clearances for any students featured in the content. ***</em></p>',
+    roundup: {
+      parentsHtml: '<ul><li>Back-to-school supply lists and uniform policy questions</li><li>Discussions on bus route updates and transportation changes for 2026-27</li><li>Questions about free and reduced meal program applications</li><li>Enrollment and school choice deadline reminders</li></ul>',
+      teachersHtml: '<ul><li>Professional development opportunities shared ahead of the new school year</li><li>Classroom setup inspiration and instructional resource sharing</li><li>Discussion on updated curriculum materials and pacing guides</li></ul>',
+      supportHtml: '<ul><li>Schools actively hiring classified staff and paraprofessionals</li><li>Benefits enrollment reminders circulating for new hires</li><li>Requests for information on summer work schedules and site assignments</li></ul>'
+    }
+  },
+  webPostings: {
+    introHtml: '<p>Below are positive news items posted to <a href="https://www.ccsd.net">ccsd.net</a> to further promote great district events and accolades. The ccsd.net homepage is viewed an average of <strong>100,000 times per day</strong>, close to the circulation of the nation\'s top 100 papers.</p>',
+    posts: [
+      { _id: 10, text: 'Rancho High School Senior Awarded Prestigious National Merit Scholarship for Academic Excellence' },
+      { _id: 11, text: 'CCSD Summer Learning Program Reaches Over 35,000 Students Districtwide, Exceeding Enrollment Goals' },
+      { _id: 12, text: 'Community Partners Donate $150,000 in School Supplies to Help Valley Families Prepare for Back-to-School Season' }
+    ]
+  }
+};
+
+let reportData = JSON.parse(JSON.stringify(defaultData));
+
+// Track Quill instances
+const quillers = {};
+
+// ═══════════════════════════════════════════════
+// TOOLBAR CONFIGS
+// ═══════════════════════════════════════════════
+const FULL_TB = [
+  [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }, { background: [] }],
+  [{ align: [] }],
+  [{ header: [1, 2, 3, 4, 5, 6, false] }],
+  [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+  [{ direction: 'rtl' }],
+  ['blockquote', 'code-block'],
+  [{ script: 'sub' }, { script: 'super' }],
+  ['link', 'image', 'video'],
+  ['clean']
+];
+
+const MINI_TB = [
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }],
+  ['link'],
+  ['clean']
+];
+
+const LIST_TB = [
+  [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+  ['bold', 'italic', 'link'],
+  ['clean']
+];
+
+// ═══════════════════════════════════════════════
+// QUILL HELPERS
+// ═══════════════════════════════════════════════
+function initQuill(id, toolbar, placeholder, html) {
+  if (quillers[id]) { try { quillers[id] = null; } catch(e) {} }
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const q = new Quill('#' + id, { theme: 'snow', placeholder: placeholder || '', modules: { toolbar } });
+  if (html) q.root.innerHTML = html;
+  quillers[id] = q;
+  return q;
+}
+
+function getQuillHtml(id) {
+  const q = quillers[id];
+  if (!q) return '';
+  return q.root.innerHTML === '<p><br></p>' ? '' : q.root.innerHTML;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER STORIES
+// ═══════════════════════════════════════════════
+function renderStories() {
+  const container = document.getElementById('stories-container');
+  container.innerHTML = '';
+  reportData.stories.forEach(story => {
+    const div = document.createElement('div');
+    div.className = 'item-card';
+    div.id = 'story-card-' + story._id;
+    div.innerHTML = `
+      <div class="item-card-fields">
+        <div class="field-group">
+          <label class="field-label">Outlet / Source</label>
+          <input type="text" class="field-input" value="${esc(story.outlet)}" oninput="updateStoryField(${story._id},'outlet',this.value)" placeholder="e.g. Las Vegas Review-Journal" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Link URL</label>
+          <input type="text" class="field-input" value="${esc(story.link)}" oninput="updateStoryField(${story._id},'link',this.value)" placeholder="https://" />
+        </div>
+      </div>
+      <div class="field-group full">
+        <label class="field-label">Headline</label>
+        <div id="q-story-${story._id}" class="quill-mini"></div>
+      </div>
+      <div class="item-footer">
+        <button class="remove-btn" onclick="removeStory(${story._id})">&#10005; Remove</button>
+      </div>`;
+    container.appendChild(div);
+    initQuill('q-story-' + story._id, MINI_TB, 'Enter headline...', story.headline);
+  });
+}
+
+function addStory() {
+  const id = newId();
+  reportData.stories.push({ _id: id, outlet: '', headline: '', link: '' });
+  renderStories();
+  document.getElementById('story-card-' + id).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function removeStory(id) {
+  reportData.stories = reportData.stories.filter(s => s._id !== id);
+  renderStories();
+}
+
+function updateStoryField(id, field, val) {
+  const s = reportData.stories.find(s => s._id === id);
+  if (s) s[field] = val;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER RELEASES
+// ═══════════════════════════════════════════════
+function renderReleases() {
+  const container = document.getElementById('releases-container');
+  container.innerHTML = '';
+  reportData.releases.forEach(rel => {
+    const div = document.createElement('div');
+    div.className = 'item-card';
+    div.id = 'release-card-' + rel._id;
+    div.innerHTML = `
+      <div class="item-card-fields">
+        <div class="field-group">
+          <label class="field-label">Type</label>
+          <input type="text" class="field-input" value="${esc(rel.type)}" oninput="updateRelField(${rel._id},'type',this.value)" placeholder="News Release / Media Advisory" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Link URL</label>
+          <input type="text" class="field-input" value="${esc(rel.link)}" oninput="updateRelField(${rel._id},'link',this.value)" placeholder="https://" />
+        </div>
+      </div>
+      <div class="field-group full" style="margin-bottom:10px;">
+        <label class="field-label">Title</label>
+        <div id="q-rel-title-${rel._id}" class="quill-mini"></div>
+      </div>
+      <div class="field-group full">
+        <label class="field-label">Description</label>
+        <div id="q-rel-desc-${rel._id}"></div>
+      </div>
+      <div class="item-footer">
+        <button class="remove-btn" onclick="removeRelease(${rel._id})">&#10005; Remove</button>
+      </div>`;
+    container.appendChild(div);
+    initQuill('q-rel-title-' + rel._id, MINI_TB, 'Enter title...', rel.title);
+    initQuill('q-rel-desc-' + rel._id, FULL_TB, 'Enter description...', rel.description);
+  });
+}
+
+function addRelease() {
+  const id = newId();
+  reportData.releases.push({ _id: id, type: '', title: '', description: '', link: '' });
+  renderReleases();
+  document.getElementById('release-card-' + id).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function removeRelease(id) {
+  reportData.releases = reportData.releases.filter(r => r._id !== id);
+  renderReleases();
+}
+
+function updateRelField(id, field, val) {
+  const r = reportData.releases.find(r => r._id === id);
+  if (r) r[field] = val;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER POSTS
+// ═══════════════════════════════════════════════
+function renderPosts() {
+  const container = document.getElementById('posts-container');
+  container.innerHTML = '';
+  reportData.webPostings.posts.forEach(post => {
+    const div = document.createElement('div');
+    div.className = 'post-item';
+    div.id = 'post-' + post._id;
+    div.innerHTML = `
+      <div class="post-bullet"></div>
+      <input type="text" value="${esc(post.text)}" placeholder="Enter post title..." oninput="updatePost(${post._id}, this.value)" />
+      <button class="post-remove" onclick="removePost(${post._id})">&#10005;</button>`;
+    container.appendChild(div);
+  });
+}
+
+function addPost() {
+  const id = newId();
+  reportData.webPostings.posts.push({ _id: id, text: '' });
+  renderPosts();
+  const el = document.querySelector('#post-' + id + ' input');
+  if (el) el.focus();
+}
+
+function removePost(id) {
+  reportData.webPostings.posts = reportData.webPostings.posts.filter(p => p._id !== id);
+  renderPosts();
+}
+
+function updatePost(id, val) {
+  const p = reportData.webPostings.posts.find(p => p._id === id);
+  if (p) p.text = val;
+}
+
+// ═══════════════════════════════════════════════
+// INIT STATIC QUILL EDITORS
+// ═══════════════════════════════════════════════
+function initStaticEditors() {
+  initQuill('social-submission-editor', FULL_TB, 'Enter submission instructions...', reportData.social.submissionHtml);
+  initQuill('roundup-parents-editor',  LIST_TB, 'Enter parent discussions...', reportData.social.roundup.parentsHtml);
+  initQuill('roundup-teachers-editor', LIST_TB, 'Enter teacher discussions...', reportData.social.roundup.teachersHtml);
+  initQuill('roundup-support-editor',  LIST_TB, 'Enter support professional discussions...', reportData.social.roundup.supportHtml);
+  initQuill('webpostings-intro-editor', FULL_TB, 'Enter intro text...', reportData.webPostings.introHtml);
+  // Show toolbar for roundup editors on click
+  document.querySelectorAll('.roundup-topics').forEach(el => {
+    el.addEventListener('click', () => {
+      el.querySelector('.ql-toolbar') && (el.querySelector('.ql-toolbar').style.display = 'block');
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════
+// LOAD SIMPLE FIELDS
+// ═══════════════════════════════════════════════
+function loadSimpleFields() {
+  document.getElementById('report-date').value = reportData.reportDate || '';
+  document.getElementById('twitter-count').value = reportData.social.twitterCount || '';
+  document.getElementById('instagram-count').value = reportData.social.instagramCount || '';
+  document.getElementById('facebook-count').value = reportData.social.facebookCount || '';
+}
+
+// ═══════════════════════════════════════════════
+// COLLECT ALL DATA
+// ═══════════════════════════════════════════════
+function collectData() {
+  reportData.reportDate = document.getElementById('report-date').value.trim();
+  reportData.social.twitterCount = document.getElementById('twitter-count').value.trim();
+  reportData.social.instagramCount = document.getElementById('instagram-count').value.trim();
+  reportData.social.facebookCount = document.getElementById('facebook-count').value.trim();
+  reportData.social.submissionHtml = getQuillHtml('social-submission-editor');
+  reportData.social.roundup.parentsHtml = getQuillHtml('roundup-parents-editor');
+  reportData.social.roundup.teachersHtml = getQuillHtml('roundup-teachers-editor');
+  reportData.social.roundup.supportHtml = getQuillHtml('roundup-support-editor');
+  reportData.webPostings.introHtml = getQuillHtml('webpostings-intro-editor');
+  reportData.stories.forEach(s => {
+    s.headline = getQuillHtml('q-story-' + s._id) || s.headline;
+  });
+  reportData.releases.forEach(r => {
+    r.title = getQuillHtml('q-rel-title-' + r._id) || r.title;
+    r.description = getQuillHtml('q-rel-desc-' + r._id) || r.description;
+  });
+}
+
+// ═══════════════════════════════════════════════
+// SAVE / LOAD
+// ═══════════════════════════════════════════════
+function saveDraft() {
+  collectData();
+  try {
+    localStorage.setItem('ccsd_media_report', JSON.stringify(reportData));
+    showToast('Draft saved!');
+  } catch(e) {
+    showToast('Save failed: storage may be full.');
+  }
+}
+
+function loadFromStorage() {
+  try {
+    const saved = localStorage.getItem('ccsd_media_report');
+    if (saved) {
+      reportData = JSON.parse(saved);
+      // Ensure _ids are unique and update uid counter
+      const allIds = [
+        ...reportData.stories.map(x => x._id),
+        ...reportData.releases.map(x => x._id),
+        ...reportData.webPostings.posts.map(x => x._id)
+      ];
+      uid = allIds.length ? Math.max(...allIds) : 0;
+    }
+  } catch(e) { /* use defaults */ }
+}
+
+// ═══════════════════════════════════════════════
+// ESCAPE HTML
+// ═══════════════════════════════════════════════
+function esc(str) {
+  return (str || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function stripTags(html) {
+  return (html || '').replace(/<[^>]+>/g, '').trim();
+}
+
+// Convert Quill HTML to email-safe inline-styled HTML
+function quillToEmail(html, baseStyle) {
+  if (!html) return '';
+  const style = baseStyle || 'font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#444444;line-height:1.7;';
+  return html
+    .replace(/class="[^"]*"/g, '')
+    .replace(/<p><br><\/p>/g, '')
+    .replace(/<p>/g, `<p style="margin:0 0 10px 0;${style}">`)
+    .replace(/<p /g, `<p style="margin:0 0 10px 0;${style}" `)
+    .replace(/<ul>/g, '<ul style="margin:0 0 10px 0;padding-left:16px;">')
+    .replace(/<ol>/g, '<ol style="margin:0 0 10px 0;padding-left:16px;">')
+    .replace(/<li>/g, `<li style="margin-bottom:3px;${style}">`)
+    .replace(/<strong>/g, '<strong style="font-weight:bold;">')
+    .replace(/<em>/g, '<em style="font-style:italic;">')
+    .replace(/<u>/g, '<u style="text-decoration:underline;">')
+    .replace(/<a /g, '<a style="color:#2d5b96;text-decoration:none;" ');
+}
+
+// ═══════════════════════════════════════════════
+// GENERATE EMAIL HTML
+// ═══════════════════════════════════════════════
+function generateEmailHTML() {
+  collectData();
+  const d = reportData;
+  const date = d.reportDate || '';
+
+  // Stories
+  const storiesHtml = d.stories.map(s => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e4e8ed;border-radius:8px;" bgcolor="#ffffff">
+      <tr><td style="padding:12px 16px;">
+        <p style="margin:0 0 5px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;color:#2d5b96;text-transform:uppercase;letter-spacing:0.5px;">${esc(s.outlet)}</p>
+        <p style="margin:0 0 10px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#333333;line-height:1.55;">${stripTags(s.headline)}</p>
+        ${s.link ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f1af1c" style="background-color:#f1af1c;border-radius:3px;padding:5px 12px;"><a href="${esc(s.link)}" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;color:#1a1a1a;text-decoration:none;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">View More</a></td></tr></table>` : ''}
+      </td></tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="10" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>`
+  ).join('');
+
+  // Releases
+  const releasesHtml = d.releases.map(r => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e4e8ed;border-radius:8px;" bgcolor="#ffffff">
+      <tr><td style="padding:12px 16px;">
+        <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;color:#2d5b96;text-transform:uppercase;letter-spacing:0.5px;">${esc(r.type)}</p>
+        <p style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#222222;line-height:1.4;">${stripTags(r.title)}</p>
+        <div style="margin:0 0 10px 0;">${quillToEmail(r.description)}</div>
+        ${r.link ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f1af1c" style="background-color:#f1af1c;border-radius:3px;padding:5px 12px;"><a href="${esc(r.link)}" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;color:#1a1a1a;text-decoration:none;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">View More</a></td></tr></table>` : ''}
+      </td></tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="10" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>`
+  ).join('');
+
+  // Roundup rows
+  const roundupRow = (audience, html, bg) => `
+    <tr>
+      <td valign="top" bgcolor="${bg}" style="background-color:${bg};padding:11px 14px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:#2d5b96;border-right:1px solid #eeeeee;border-bottom:1px solid #eeeeee;">${audience}</td>
+      <td bgcolor="${bg}" style="background-color:${bg};padding:11px 14px;border-bottom:1px solid #eeeeee;">
+        ${quillToEmail(html,'font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#555555;line-height:1.6;')}
+      </td>
+    </tr>`;
+
+  // Web posts
+  const postsHtml = d.webPostings.posts.map(p => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e4e8ed;border-radius:3px;" bgcolor="#ffffff">
+      <tr><td style="padding:10px 14px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td width="14" valign="top" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#2d5b96;padding-top:1px;">&#8226;</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#333333;line-height:1.55;">${esc(p.text)}</td>
+        </tr></table>
+      </td></tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="8" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>`
+  ).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><meta http-equiv="X-UA-Compatible" content="IE=edge" /><meta name="x-apple-disable-message-reformatting" />
+<title>CCSD Media Report – ${esc(date)}</title>
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<style>
+body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
+table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;}
+img{-ms-interpolation-mode:bicubic;border:0;height:auto;line-height:100%;outline:none;text-decoration:none;}
+table{border-collapse:collapse!important;}
+body{height:100%!important;margin:0!important;padding:0!important;width:100%!important;background-color:#eeeeee;}
+a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font-size:inherit!important;font-family:inherit!important;font-weight:inherit!important;line-height:inherit!important;}
+@media only screen and (max-width:620px){.email-container{width:100%!important;}.mobile-block{display:block!important;width:100%!important;padding-right:0!important;padding-left:0!important;}.mobile-pad-bottom{padding-bottom:12px!important;}}
+</style>
+</head>
+<body id="body" style="margin:0;padding:0;background-color:#eeeeee;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">CCSD Daily Media Report – ${esc(date)}&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eeeeee" style="background-color:#eeeeee;">
+<tr><td align="center" style="padding:24px 16px 40px 16px;">
+<table role="presentation" class="email-container" width="640" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;width:100%;background-color:#ffffff;border:1px solid #cccccc;" bgcolor="#ffffff">
+
+<!-- HEADER -->
+<tr><td align="center" bgcolor="#2d5b96" style="background-color:#2d5b96;padding:28px 32px;">
+<img src="https://resources.finalsite.net/images/f_auto,q_auto,t_image_size_1/v1767801228/ccsdnet/r08p1uzjqujbmeyg2a7g/WeAreCCSD_DestinationDistrict_OneLine_Vertical_White.png" width="220" alt="Clark County School District" style="display:block;max-width:220px;height:auto;border:0;" /><br>
+<!--[if mso]><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;color:#ffffff;letter-spacing:1px;text-transform:uppercase;">Communications Department</p><![endif]-->
+<!--[if !mso]><!-->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td align="center" style="border:1px solid rgba(255,255,255,0.45);border-radius:20px;padding:5px 16px;"><span style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;color:#ffffff;letter-spacing:1.5px;text-transform:uppercase;">Communications Department</span></td></tr></table>
+<!--<![endif]-->
+</td></tr>
+
+<!-- DATE BANNER -->
+<tr><td bgcolor="#f0f5f9" style="background-color:#f0f5f9;padding:12px 32px;border-bottom:2px solid #2d5b96;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#2d5b96;">Daily Media Report</td>
+<td align="right" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#666666;white-space:nowrap;">${esc(date)}</td>
+</tr></table>
+</td></tr>
+
+<!-- BODY -->
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:28px 32px 24px 32px;">
+
+<!-- Section 1 -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #cccccc;border-radius:4px;">
+<tr><td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;text-transform:uppercase;letter-spacing:0.8px;">Today&#8217;s Key Media Stories &amp; Inquiries</td></tr>
+<tr><td bgcolor="#f0f5f9" style="background-color:#f0f5f9;padding:16px 18px;border-top:1px solid #cccccc;">
+${storiesHtml}
+</td></tr></table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>
+
+<!-- Section 2 -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #cccccc;border-radius:4px;">
+<tr><td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;text-transform:uppercase;letter-spacing:0.8px;">Media Advisories / News Releases</td></tr>
+<tr><td bgcolor="#f0f5f9" style="background-color:#f0f5f9;padding:16px 18px;border-top:1px solid #cccccc;">
+${releasesHtml}
+</td></tr></table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>
+
+<!-- Section 3 -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #cccccc;border-radius:4px;">
+<tr><td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;text-transform:uppercase;letter-spacing:0.8px;">Social Media / Web</td></tr>
+<tr><td bgcolor="#f0f5f9" style="background-color:#f0f5f9;padding:16px 18px;border-top:1px solid #cccccc;">
+<p style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#444444;line-height:1.7;">Positive news stories are posted to the district&#8217;s official social media pages to further promote great district events and accolades.</p>
+<!-- Platform cards -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td class="mobile-block mobile-pad-bottom" width="32%" valign="top" style="padding-right:8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #cccccc;border-radius:6px;" bgcolor="#ffffff"><tr><td style="padding:12px 14px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" height="38" bgcolor="#000000" align="center" valign="middle" style="background-color:#000000;border-radius:50%;width:38px;height:38px;"><span style="font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;line-height:38px;display:block;text-align:center;">X</span></td>
+<td width="10">&nbsp;</td>
+<td valign="middle"><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:#888888;">X / Twitter</p><p style="margin:2px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#2d5b96;">${esc(d.social.twitterCount)}</p><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#aaaaaa;">followers</p></td>
+</tr></table>
+</td></tr></table>
+</td>
+<td class="mobile-block mobile-pad-bottom" width="32%" valign="top" style="padding-right:4px;padding-left:4px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #cccccc;border-radius:6px;" bgcolor="#ffffff"><tr><td style="padding:12px 14px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" height="38" bgcolor="#c13584" align="center" valign="middle" style="background-color:#c13584;border-radius:50%;width:38px;height:38px;"><span style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;line-height:38px;display:block;text-align:center;">IG</span></td>
+<td width="10">&nbsp;</td>
+<td valign="middle"><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:#888888;">Instagram</p><p style="margin:2px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#2d5b96;">${esc(d.social.instagramCount)}</p><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#aaaaaa;">followers</p></td>
+</tr></table>
+</td></tr></table>
+</td>
+<td class="mobile-block" width="36%" valign="top" style="padding-left:8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #cccccc;border-radius:6px;" bgcolor="#ffffff"><tr><td style="padding:12px 14px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="38" height="38" bgcolor="#1877f2" align="center" valign="middle" style="background-color:#1877f2;border-radius:50%;width:38px;height:38px;"><span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;color:#ffffff;line-height:38px;display:block;text-align:center;">f</span></td>
+<td width="10">&nbsp;</td>
+<td valign="middle"><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:#888888;">Facebook</p><p style="margin:2px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#2d5b96;">${esc(d.social.facebookCount)}</p><p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#aaaaaa;">followers</p></td>
+</tr></table>
+</td></tr></table>
+</td>
+</tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="14" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>
+${quillToEmail(d.social.submissionHtml)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="#cccccc" style="background-color:#cccccc;font-size:0;line-height:0;">&nbsp;</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="16" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>
+<p style="margin:0 0 10px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;color:#2d5b96;text-transform:uppercase;letter-spacing:0.6px;border-bottom:1px solid #cccccc;padding-bottom:4px;">Social Media Roundup</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #cccccc;border-radius:4px;overflow:hidden;">
+<tr>
+<td width="34%" bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.8px;color:#ffffff;border-right:1px solid #4a7ab8;">Audience</td>
+<td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.8px;color:#ffffff;">Topics &amp; Discussions</td>
+</tr>
+${roundupRow('Parents', d.social.roundup.parentsHtml, '#ffffff')}
+${roundupRow('Teachers', d.social.roundup.teachersHtml, '#f8fafc')}
+${roundupRow('Support Professionals', d.social.roundup.supportHtml, '#ffffff')}
+</table>
+</td></tr></table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" style="font-size:0;line-height:0;">&nbsp;</td></tr></table>
+
+<!-- Section 4 -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #cccccc;border-radius:4px;">
+<tr><td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:8px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;text-transform:uppercase;letter-spacing:0.8px;">Web Postings &#8211; ccsd.net</td></tr>
+<tr><td bgcolor="#f0f5f9" style="background-color:#f0f5f9;padding:16px 18px;border-top:1px solid #cccccc;">
+${quillToEmail(d.webPostings.introHtml)}
+${postsHtml}
+</td></tr></table>
+
+</td></tr>
+
+<!-- FOOTER -->
+<tr><td bgcolor="#2d5b96" style="background-color:#2d5b96;padding:30px 32px 0 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="mobile-block mobile-pad-bottom" width="33%" valign="top" style="padding-right:20px;">
+<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#9ab8d0;">Contact Us</p>
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.8;color:#cce0ef;">Clark County School District<br>Communications Department<br>5100 W. Sahara Ave.<br>Las Vegas, NV 89146<br><br><a href="tel:7027995304" style="color:#cce0ef;text-decoration:none;">702-799-5304</a></p>
+</td>
+<td class="mobile-block mobile-pad-bottom" width="33%" valign="top" style="padding-right:20px;">
+<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#9ab8d0;">Useful Links</p>
+<a href="https://www.ccsd.net/about/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">About</a>
+<a href="https://www.ccsd.net/calendars/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Calendars</a>
+<a href="https://www.ccsd.net/community/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Community</a>
+<a href="https://www.ccsd.net/employees/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Employees</a>
+<a href="https://www.ccsd.net/enroll/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Enroll</a>
+<a href="https://www.ccsd.net/parents/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Parents</a>
+<a href="https://www.ccsd.net/schools/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Schools</a>
+<a href="https://www.ccsd.net/students/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Students</a>
+<a href="https://www.ccsd.net/careers/" target="_blank" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cce0ef;text-decoration:none;line-height:1.9;">Careers</a>
+</td>
+<td class="mobile-block" width="34%" valign="top" align="center">
+<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#9ab8d0;text-align:center;">Connect &amp; Share</p>
+<p style="margin:0 0 6px 0;text-align:center;"><a href="https://www.facebook.com/ClarkCountySchoolDistrict/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cce0ef;text-decoration:none;">Facebook</a>&nbsp;&nbsp;<a href="https://twitter.com/ccsdnv" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cce0ef;text-decoration:none;">X</a>&nbsp;&nbsp;<a href="https://www.instagram.com/ccsdnv/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cce0ef;text-decoration:none;">Instagram</a></p>
+<p style="margin:0 0 14px 0;text-align:center;"><a href="https://www.linkedin.com/company/clark-county-school-district/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cce0ef;text-decoration:none;">LinkedIn</a>&nbsp;&nbsp;<a href="https://www.youtube.com/user/ccsdnv" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cce0ef;text-decoration:none;">YouTube</a></p>
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8aaec6;line-height:1.55;text-align:center;">Follow us to stay informed about district news, events, and positive community stories.</p>
+</td>
+</tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" style="font-size:0;line-height:0;">&nbsp;</td></tr><tr><td height="1" bgcolor="#4a7ab5" style="background-color:#4a7ab5;font-size:0;line-height:0;">&nbsp;</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:14px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td><a href="https://www.ccsd.net/privacy-policy/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#9ab8d0;text-decoration:none;">Privacy Policy</a><span style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#4a7ab5;">&nbsp;&nbsp;|&nbsp;&nbsp;</span><a href="https://www.ccsd.net/accessibility/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#9ab8d0;text-decoration:none;">Accessibility</a><span style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#4a7ab5;">&nbsp;&nbsp;|&nbsp;&nbsp;</span><a href="https://www.ccsd.net/legal/" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#9ab8d0;text-decoration:none;">Legal</a></td>
+<td align="right"><a href="https://www.ccsd.net" target="_blank" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;color:#9ab8d0;text-decoration:none;letter-spacing:0.5px;">&#169; CCSD</a></td>
+</tr></table>
+</td></tr></table>
+</td></tr>
+
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+// ═══════════════════════════════════════════════
+// PREVIEW
+// ═══════════════════════════════════════════════
+function showPreview() {
+  collectData();
+  const html = generateEmailHTML();
+  const iframe = document.getElementById('preview-iframe');
+  iframe.srcdoc = html;
+  document.getElementById('preview-modal').classList.add('open');
+}
+
+function closePreview() {
+  document.getElementById('preview-modal').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════
+// COPY MEDIA REPORT
+// ═══════════════════════════════════════════════
+function copyMediaReport() {
+  collectData();
+  const html = generateEmailHTML();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(html).then(() => showToast('Email HTML copied to clipboard!')).catch(() => fallbackCopy(html));
+  } else {
+    fallbackCopy(html);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;opacity:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); showToast('Email HTML copied to clipboard!'); }
+  catch(e) { showToast('Copy failed – please use Ctrl+A / Cmd+A on the preview.'); }
+  document.body.removeChild(ta);
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  loadSimpleFields();
+  renderStories();
+  renderReleases();
+  renderPosts();
+  initStaticEditors();
+
+  // Auto-save on input changes
+  document.getElementById('report-date').addEventListener('input', e => { reportData.reportDate = e.target.value; });
+  document.getElementById('twitter-count').addEventListener('input', e => { reportData.social.twitterCount = e.target.value; });
+  document.getElementById('instagram-count').addEventListener('input', e => { reportData.social.instagramCount = e.target.value; });
+  document.getElementById('facebook-count').addEventListener('input', e => { reportData.social.facebookCount = e.target.value; });
+
+  // Close modal on Escape
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+});
+</script>
+</body>
+</html>
